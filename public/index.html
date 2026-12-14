@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>일기장</title>
+  <style>
+    body { max-width: 720px; margin: 40px auto; font-family: sans-serif; padding: 0 16px; }
+    form { display: flex; flex-direction: column; gap: 8px; margin-bottom: 24px; }
+    input, textarea, select, button { padding: 8px; font-size: 14px; }
+    .diary-item { border: 1px solid #ddd; padding: 12px; margin-bottom: 12px; border-radius: 6px; }
+    .actions { margin-top: 8px; display: flex; gap: 8px; }
+  </style>
+</head>
+<body>
+  <h1>일기장</h1>
+
+  <form id="diaryForm">
+    <input type="hidden" id="editId" />
+    <input type="text" id="title" placeholder="제목" required />
+    <select id="mood">
+      <option value="좋음">좋음</option>
+      <option value="보통" selected>보통</option>
+      <option value="피곤함">피곤함</option>
+    </select>
+    <textarea id="content" rows="4" placeholder="오늘의 일기를 작성하세요" required></textarea>
+    <button type="submit" id="submitBtn">일기 저장</button>
+  </form>
+
+  <div id="diaryList"></div>
+
+  <script>
+    const API_URL = '/api/diaries';
+    const form = document.getElementById('diaryForm');
+    const listEl = document.getElementById('diaryList');
+
+    async function loadDiaries() {
+      const res = await fetch(API_URL);
+      const data = await res.json();
+      listEl.innerHTML = data.map(item => `
+        <div class="diary-item">
+          <strong>[${item.mood}] ${item.title}</strong>
+          <p>${item.content}</p>
+          <small>${new Date(item.createdAt).toLocaleString('ko-KR')}</small>
+          <div class="actions">
+            <button onclick="startEdit('${item._id}', '${encodeURIComponent(item.title)}', '${encodeURIComponent(item.content)}', '${item.mood}')">수정</button>
+            <button onclick="deleteDiary('${item._id}')">삭제</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    window.startEdit = (id, title, content, mood) => {
+      document.getElementById('editId').value = id;
+      document.getElementById('title').value = decodeURIComponent(title);
+      document.getElementById('content').value = decodeURIComponent(content);
+      document.getElementById('mood').value = mood;
+      document.getElementById('submitBtn').textContent = '수정 완료';
+    };
+
+    window.deleteDiary = async (id) => {
+      await fetch(`${API_URL}/${id}`, { method: 'DELETE' });
+      loadDiaries();
+    };
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const id = document.getElementById('editId').value;
+      const payload = {
+        title: document.getElementById('title').value,
+        content: document.getElementById('content').value,
+        mood: document.getElementById('mood').value
+      };
+
+      if (id) {
+        await fetch(`${API_URL}/${id}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+        document.getElementById('editId').value = '';
+        document.getElementById('submitBtn').textContent = '일기 저장';
+      } else {
+        await fetch(API_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(payload)
+        });
+      }
+
+      form.reset();
+      loadDiaries();
+    });
+
+    loadDiaries();
+  </script>
+</body>
+</html>
